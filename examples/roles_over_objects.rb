@@ -13,24 +13,11 @@ class User
   delegate_missing_methods
 end
 
-# An in-memory stand-in for a database table
-class Subscription
-  @subscriptions = {}.compare_by_identity
-
-  class << self
-    def find_by_subscriber(subscriber)
-      @subscriptions[subscriber]
-    end
-
-    def create_with_subscriber(subscriber)
-      @subscriptions[subscriber] = new
-    end
-  end
-end
+Subscription = Data.define(:subscriber)
 
 module Subscriber
   def subscribe
-    @subscription = Subscription.find_by_subscriber(self) || Subscription.create_with_subscriber(self)
+    @subscription ||= Subscription.new(self)
     self
   end
 
