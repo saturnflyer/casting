@@ -201,3 +201,42 @@ describe Casting::MissingMethodClient, "#delegated_private_methods" do
     refute_includes(client.delegated_private_methods(false), :private_nested_deep)
   end
 end
+
+describe Casting::MissingMethodClient, "delegate storage" do
+  let(:client) {
+    test_person.extend(Casting::Client, Casting::MissingMethodClient)
+  }
+
+  def stored?(object)
+    (Thread.current[:instance_delegates] || {}).key?(object.object_id)
+  end
+
+  it "stores nothing when only asked about missing methods" do
+    expect(client).wont_respond_to :unknown
+    expect { client.unknown }.must_raise(NoMethodError)
+    expect(client.delegated_methods).must_be_empty
+    client.uncast
+
+    expect(stored?(client)).must_equal false
+  end
+
+  it "keeps delegates until the last one is uncast" do
+    client.cast_as(One, Two)
+    client.uncast
+    expect(stored?(client)).must_equal true
+    expect(client.similar).must_equal "from One"
+
+    client.uncast
+    expect(stored?(client)).must_equal false
+  end
+
+  it "can be cast again after the last delegate is uncast" do
+    client.cast_as(One).uncast
+    expect(client.cast_as(Two).similar).must_equal "from Two"
+  end
+
+  it "responds to private methods defined in a delegate module" do
+    client.cast_as(TestPerson::Greeter)
+    expect(client).must_respond_to :psst
+  end
+end

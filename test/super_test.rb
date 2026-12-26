@@ -1,4 +1,5 @@
 require "test_helper"
+require "open3"
 
 module AnyWay
   def which_way
@@ -73,6 +74,27 @@ describe Casting, "modules using delegate_super" do
     client.cast_as(ThatWay, ThisWay)
 
     assert_equal %(["first", "second", "block"]), client.way_with_keyword_args(one: "first", two: "second") { "block" }
+  end
+
+  it "works when GEM_HOME is not set" do
+    lib = File.expand_path("../lib", __dir__)
+    script = <<~RUBY
+      require "casting"
+      module Base
+        def greet = "hello"
+      end
+      module Formal
+        include Casting::SuperDelegate
+        def greet = super_delegate + " there"
+      end
+      client = Object.new.extend(Casting::Client)
+      client.delegate_missing_methods
+      print client.cast_as(Base, Formal).greet
+    RUBY
+    env = {"GEM_HOME" => nil, "RUBYOPT" => nil}
+    output, _status = Open3.capture2e(env, RbConfig.ruby, "-I", lib, "-e", script)
+
+    expect(output).must_equal "hello there"
   end
 
   it "raises an error when method is not defined" do
