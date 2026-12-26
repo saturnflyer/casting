@@ -6,7 +6,7 @@
 
 require "casting"
 
-User = Struct.new(:id)
+User = Data.define(:id)
 class User
   include Casting::Client
 
