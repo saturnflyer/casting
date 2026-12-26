@@ -1,4 +1,20 @@
+# Execute this script with:
+#   ruby -I lib examples/activation.rb
+#
+# A User knows nothing about activation. The Activation context gives the user
+# that behavior only when it is needed.
+
 require "casting"
+
+User = Data.define(:name)
+class User
+  include Casting::Client
+
+  delegate_missing_methods
+end
+
+# Remember when each user was activated
+ACTIVATIONS = {}
 
 class Activation
   def initialize(user, time = Time.now)
@@ -17,19 +33,20 @@ class Activation
 
   module Activator
     def activated?(now = Time.now)
-      activation = Activation.find_by_user_id(id) || NullActivation.instance
-      activation.created_at < now
+      ACTIVATIONS.key?(self) && ACTIVATIONS[self] <= now
     end
 
     def create_activation(now = Time.now)
-      Activation.create!(self, now)
-    rescue Activation::Invalid
-      go_to # ...
+      ACTIVATIONS[self] = now
     end
   end
 end
 
-activation = Activation.new(user)
-activation.create
-activation = Activation.new(user, last_wednesday)
-activation.validate?
+now = Time.now
+last_week = now - (7 * 24 * 60 * 60)
+user = User.new("Jim")
+
+puts "Activated before create? #{Activation.new(user, now).validate}" # false
+Activation.new(user, now).create
+puts "Activated now? #{Activation.new(user, now).validate}" # true
+puts "Activated last week? #{Activation.new(user, last_week).validate}" # false
