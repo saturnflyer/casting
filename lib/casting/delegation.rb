@@ -12,7 +12,8 @@ module Casting
       new(delegated_method_name: delegated_method_name, client: client, &block)
     end
 
-    attr_accessor :client, :delegated_method_name, :attendant, :arguments, :block
+    attr_reader :client, :delegated_method_name, :attendant
+    attr_accessor :arguments, :block
     private :block
 
     def initialize(**settings, &block)
@@ -24,12 +25,27 @@ module Casting
       @block = block
     end
 
-    def to(object_or_module)
+    def client=(object)
+      @bound_method = nil
+      @client = object
+    end
+
+    def delegated_method_name=(name)
+      @bound_method = nil
+      @delegated_method_name = name
+    end
+
+    def attendant=(object_or_module)
+      @bound_method = nil
       @attendant = object_or_module
+    end
+
+    def to(object_or_module)
+      self.attendant = object_or_module
       begin
         bound_method
       rescue TypeError
-        @attendant = method_module || raise
+        self.attendant = method_module || raise
       end
       self
     end
@@ -75,8 +91,9 @@ module Casting
       @keyword_arguments
     end
 
+    # Looked up once per delegation; the client, method name, and attendant writers reset it.
     def bound_method
-      delegated_method.bind(client)
+      @bound_method ||= delegated_method.bind(client)
     rescue TypeError
       raise TypeError.new("`to' argument must be a module or an object with #{delegated_method_name} defined in a module")
     end

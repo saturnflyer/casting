@@ -182,6 +182,28 @@ describe Casting::Delegation do
     assert_equal "arg1,arg2", delegation.call
   end
 
+  it "uses a changed method name, client, or attendant after being prepared" do
+    shouting = Module.new { def greet = "HELLO" }
+    naming = Module.new { def greet = name }
+    other = test_person
+    def other.name = "other"
+
+    delegation = Casting::Delegation.prepare("greet", test_person).to(TestPerson::Greeter)
+    expect(delegation.call).must_equal "hello"
+
+    delegation.attendant = shouting
+    expect(delegation.call).must_equal "HELLO"
+
+    delegation.attendant = naming
+    expect(delegation.call).must_equal "name from TestPerson"
+    delegation.client = other
+    expect(delegation.call).must_equal "other"
+
+    delegation.to(TestPerson::Verbose.dup.include(TestPerson::Greeter))
+    delegation.delegated_method_name = "verbose"
+    expect(delegation.call("a", "b")).must_equal "a,b"
+  end
+
   it "delegates when given a module" do
     client = test_person
     delegation = Casting::Delegation.prepare("greet", client).to(TestPerson::Greeter)

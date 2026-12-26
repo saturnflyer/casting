@@ -2,18 +2,21 @@ require "casting/method_consolidator"
 
 module Casting
   module MissingMethodClient
+    NO_DELEGATES = [].freeze
+    private_constant :NO_DELEGATES
+
     def cast_as(*attendants)
       attendants.each do |attendant|
         validate_attendant(attendant)
         attendant.cast_object(self) if attendant.respond_to?(:cast_object)
-        __delegates__.unshift(attendant)
+        __add_delegate__(attendant)
       end
       self
     end
 
     def uncast(count = 1)
       count.times do
-        attendant = __delegates__.shift
+        attendant = __remove_delegate__
         attendant.uncast_object(self) if attendant.respond_to?(:uncast_object)
       end
       self
@@ -45,10 +48,24 @@ module Casting
 
     private
 
+    # Reading must not store anything, otherwise every object asked about a
+    # missing method would leave an entry behind.
     def __delegates__
-      Thread.current[:instance_delegates] ||= {}
-      Thread.current[:instance_delegates][object_id] ||= []
-      Thread.current[:instance_delegates][object_id]
+      Thread.current[:instance_delegates]&.[](object_id) || NO_DELEGATES
+    end
+
+    def __add_delegate__(attendant)
+      store = Thread.current[:instance_delegates] ||= {}
+      (store[object_id] ||= []).unshift(attendant)
+    end
+
+    def __remove_delegate__
+      delegates = __delegates__
+      return if delegates.empty?
+
+      attendant = delegates.shift
+      Thread.current[:instance_delegates].delete(object_id) if delegates.empty?
+      attendant
     end
 
     def method_missing(meth, ...)
@@ -66,8 +83,12 @@ module Casting
 
     def method_delegate(meth)
       __delegates__.find { |attendant|
-        attendant.respond_to?(:method_defined?) && attendant.method_defined?(meth) ||
-          attendant_methods(attendant).include?(meth)
+        if Module === attendant
+          attendant.method_defined?(meth) || attendant.private_method_defined?(meth)
+        else
+          attendant.respond_to?(:method_defined?) && attendant.method_defined?(meth) ||
+            attendant_methods(attendant).include?(meth)
+        end
       }
     end
 
