@@ -97,6 +97,33 @@ describe Casting, "modules using delegate_super" do
     expect(output).must_equal "hello there"
   end
 
+  it "finds private and protected methods in the next delegate" do
+    base = Module.new do
+      protected def hidden = "protected"
+      private def secret = "private"
+    end
+    role = Module.new do
+      include Casting::SuperDelegate
+
+      def hidden = "#{super_delegate} role"
+      def secret = "#{super_delegate} role"
+    end
+    client = TestPerson.new.extend(Casting::Client)
+    client.delegate_missing_methods
+    client.cast_as(base, role)
+
+    expect(client.hidden).must_equal "protected role"
+    expect(client.secret).must_equal "private role"
+  end
+
+  it "does not treat null objects as defining the method" do
+    client = TestPerson.new.extend(Casting::Client)
+    client.delegate_missing_methods
+    client.cast_as(Casting::Null, ThisWay)
+
+    expect { client.no_super }.must_raise(NoMethodError)
+  end
+
   it "raises an error when method is not defined" do
     client = TestPerson.new.extend(Casting::Client)
     client.delegate_missing_methods

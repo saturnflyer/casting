@@ -105,6 +105,15 @@ describe Casting, ".delegating" do
     }
   end
 
+  it "passes positional, keyword, and block arguments to class delegate methods" do
+    jim = ClassDelegatingPerson.new("Jim")
+
+    Casting.delegating(ClassDelegatingPerson => TestPerson::Verbose) do
+      expect(jim.verbose_keywords(key: "key", word: "word")).must_equal "key,word"
+      expect(jim.verbose_multi_args("one", "two", key: "key", word: "word") { "block" }).must_equal "one,two,key,word,block"
+    end
+  end
+
   it "sets instances to respond_to? class delegate methods" do
     jim = ClassDelegatingPerson.new("Jim")
 

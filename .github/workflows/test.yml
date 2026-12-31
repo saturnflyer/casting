@@ -21,7 +21,5 @@ jobs:
         with:
           ruby-version: ${{ matrix.ruby }}
           bundler-cache: true
-      - name: Install dependencies
-        run: bundle install --jobs 4 --retry 3
       - name: Run tests
         run: bundle exec rake
