@@ -11,10 +11,10 @@ module Casting
         self.class.__delegates__
       end
 
-      def method_missing(meth, *args, &block)
+      def method_missing(meth, ...)
         attendant = method_class_delegate(meth)
         if !!attendant
-          cast(meth, attendant, *args, &block)
+          cast(meth, attendant, ...)
         else
           super
         end
